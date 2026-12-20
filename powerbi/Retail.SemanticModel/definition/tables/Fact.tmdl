@@ -1,0 +1,489 @@
+table Fact
+	lineageTag: 60e6558b-4500-434b-9303-a6342ff99598
+
+	measure 'Gross Sales' = SUM(Fact[gross])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Commercial
+		lineageTag: 92c059e1-3184-41ad-94b8-4eff92e9fc27
+
+	measure 'Cancellation Value' = SUM(Fact[cancelled])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Credits
+		lineageTag: c4afe2a5-c261-4b6f-b0f5-82c8530b109e
+
+	measure 'Net Sales' = SUM(Fact[net])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Commercial
+		lineageTag: 67675952-5e9e-466e-b8fb-9b41d1be7662
+
+	measure Orders = CALCULATE(DISTINCTCOUNT(Fact[INV]), Fact[kind]="SALE")
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: 34548fa0-0db9-4b48-81d9-d67b5df964a4
+
+	measure 'Credit Invoices' = CALCULATE(DISTINCTCOUNT(Fact[INV]), Fact[kind]="CANCEL")
+		formatString: #,0
+		displayFolder: Credits
+		lineageTag: 9fae3ee6-2397-47ee-80bd-abc14e67e2cd
+
+	measure 'Credit Value Ratio' = DIVIDE([Cancellation Value],[Gross Sales])
+		formatString: 0.00%
+		displayFolder: Credits
+		lineageTag: fba4d712-a444-4bfb-8fc6-a7bb84257128
+
+	measure 'Average Order Value' = DIVIDE([Gross Sales],[Orders])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Commercial
+		lineageTag: 7458413c-9adb-4aa2-a741-f8926ccbb08f
+
+	measure 'Units Sold' = CALCULATE(SUM(Fact[QTY]),Fact[kind]="SALE")
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: e8e0a9fe-05fa-4942-9f72-6365c640db48
+
+	measure 'Units Cancelled' = -CALCULATE(SUM(Fact[QTY]),Fact[kind]="CANCEL")
+		formatString: #,0
+		displayFolder: Credits
+		lineageTag: f8e6d6ce-dac3-41ae-a1fa-5b9c502aaae8
+
+	measure 'Units per Order' = DIVIDE([Units Sold],[Orders])
+		formatString: 0.00
+		displayFolder: Commercial
+		lineageTag: 2f2a8866-ed83-4e1f-b5f0-dd385c1a302c
+
+	measure 'Unit Credit Ratio' = DIVIDE([Units Cancelled],[Units Sold])
+		formatString: 0.00%
+		displayFolder: Credits
+		lineageTag: b03f1584-2d99-4309-83bc-71b2a4b1a63b
+
+	measure Buyers = CALCULATE(DISTINCTCOUNT(Fact[customer_id]),Fact[kind]="SALE",KEEPFILTERS(Fact[customer_id]<>"Unknown"))
+		formatString: #,0
+		displayFolder: Customers
+		lineageTag: db015e49-4f77-44a3-bde6-2b1f50224616
+
+	measure 'Repeat Buyers' = IF([Buyers]>0,COALESCE(COUNTROWS(FILTER(VALUES(Fact[customer_id]),Fact[customer_id]<>"Unknown" && [Orders]>1)),0))
+		formatString: #,0
+		displayFolder: Customers
+		lineageTag: d56e4b4f-6c44-4b01-bfb3-711509fe01b5
+
+	measure 'Repeat Share' = DIVIDE([Repeat Buyers],[Buyers])
+		formatString: 0.00%
+		displayFolder: Customers
+		lineageTag: 746a59f2-e290-4cca-b756-d74ab361fd90
+
+	measure Markets = DISTINCTCOUNT(Fact[market])
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: 9f8ac563-3b06-424c-bde2-6c12720620f5
+
+	measure 'Products Sold' = CALCULATE(DISTINCTCOUNT(Fact[SKU]),Fact[kind]="SALE")
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: 61e6321e-0ae0-4adf-9694-a4f20912b595
+
+	measure 'Previous Month' = VAR d = MAX('Calendar'[Date]) VAR a = EOMONTH(d,-2)+1 VAR b = EOMONTH(d,-1) RETURN IF(HASONEVALUE('Calendar'[YearMonth]) && NOT ISBLANK([Net Sales]),CALCULATE([Net Sales],REMOVEFILTERS('Calendar'),'Calendar'[Date]>=a,'Calendar'[Date]<=b))
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Time intelligence
+		lineageTag: c7059855-f4cb-40b8-8994-0136ec6043ae
+
+	measure 'MoM Growth' = IF(HASONEVALUE('Calendar'[YearMonth]) && SELECTEDVALUE('Calendar'[Month Status])="Complete" && NOT ISBLANK([Net Sales]),DIVIDE([Net Sales]-[Previous Month],[Previous Month]))
+		formatString: +0.00%;-0.00%;0.00%
+		displayFolder: Time intelligence
+		lineageTag: 0c8d4cc8-22ee-40f1-830b-c051de7cc88a
+
+	measure 'Prior Year' = VAR d = MAX('Calendar'[Date]) VAR a = EOMONTH(d,-13)+1 VAR b = EOMONTH(d,-12) RETURN IF(HASONEVALUE('Calendar'[YearMonth]) && NOT ISBLANK([Net Sales]),CALCULATE([Net Sales],REMOVEFILTERS('Calendar'),'Calendar'[Date]>=a,'Calendar'[Date]<=b))
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Time intelligence
+		lineageTag: b0dcd2e0-5eff-497e-8586-498d7d89e466
+
+	measure 'YoY Growth' = IF(HASONEVALUE('Calendar'[YearMonth]) && SELECTEDVALUE('Calendar'[Month Status])="Complete" && NOT ISBLANK([Net Sales]),DIVIDE([Net Sales]-[Prior Year],[Prior Year]))
+		formatString: +0.00%;-0.00%;0.00%
+		displayFolder: Time intelligence
+		lineageTag: 060b6e21-3435-4022-b019-3822f52bdc86
+
+	measure 'Net YTD' = VAR d = MAX(Fact[sold_on]) RETURN IF(NOT ISBLANK(d),CALCULATE([Net Sales],REMOVEFILTERS('Calendar'),DATESBETWEEN('Calendar'[Date],DATE(YEAR(d),1,1),d)))
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Time intelligence
+		lineageTag: 1179ea52-6859-4748-8008-a981f4dc05b1
+
+	measure 'Rolling 90 Days' = VAR d = MAX(Fact[sold_on]) RETURN IF(NOT ISBLANK(d),CALCULATE([Net Sales],REMOVEFILTERS('Calendar'),DATESINPERIOD('Calendar'[Date],d,-90,DAY)))
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Time intelligence
+		lineageTag: b61238a8-de05-4d2f-a315-998d8a3900a7
+
+	measure 'Credit Share' = DIVIDE([Cancellation Value],CALCULATE([Cancellation Value],ALLSELECTED(Fact[market])))
+		formatString: 0.00%
+		displayFolder: Credits
+		lineageTag: 39e794d7-a448-4a48-a259-999570a7d760
+
+	measure 'Market Share' = DIVIDE([Net Sales],CALCULATE([Net Sales],ALLSELECTED(Fact[market])))
+		formatString: 0.00%
+		displayFolder: Commercial
+		lineageTag: 278afc9b-9e16-4435-8157-0df5cbebdf5d
+
+	measure 'Market Rank' = IF(ISINSCOPE(Fact[market]),RANKX(ALLSELECTED(Fact[market]),[Net Sales],,DESC,Dense))
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: f511050c-6439-4045-a3e3-2e6e1d67305b
+
+	measure 'Line Count' = COUNTROWS(Fact)
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: 8273c9e9-fec2-4f21-ae2d-24f27bca29eb
+
+	measure 'Balance Check' = ROUND([Gross Sales]-[Cancellation Value]-[Net Sales],2)
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Quality
+		lineageTag: 295e1939-99d6-4647-8cb4-0d01a62197ae
+
+	measure 'Adjustment Credits' = CALCULATE([Cancellation Value],KEEPFILTERS(Fact[SKU] IN {"M","AMAZONFEE"}))
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Credits
+		lineageTag: e3f89302-960e-49f6-9c29-bb6df6883b6f
+
+	measure 'Adjustment Share' = DIVIDE([Adjustment Credits],[Cancellation Value])
+		formatString: 0.00%
+		displayFolder: Credits
+		lineageTag: b6fe735e-6679-4f18-9d5c-867319860b08
+
+	measure 'Other Credits' = [Cancellation Value]-[Adjustment Credits]
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Credits
+		lineageTag: d843bb66-57dc-4ae9-9aa3-57c08449b30e
+
+	measure 'Credit Gap pp' = 100*([Credit Share]-[Market Share])
+		formatString: +0.00;-0.00;0.00
+		displayFolder: Credits
+		lineageTag: 0adb4edf-9cfc-497e-b91d-9fcd85c71eb4
+
+	measure 'Net per Order' = DIVIDE([Net Sales],[Orders])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Commercial
+		lineageTag: dcdc8c6d-f777-470b-ac2e-45b8f0c3f0f4
+
+	measure 'Identified Sales' = CALCULATE([Gross Sales],KEEPFILTERS(Fact[customer_id]<>"Unknown"))
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Commercial
+		lineageTag: 30cc9823-8c3e-4b2b-9f3e-798283953597
+
+	measure 'Buyer Coverage' = DIVIDE([Identified Sales],[Gross Sales])
+		formatString: 0.00%
+		displayFolder: Customers
+		lineageTag: 84ad2cb7-dee8-4e97-af7a-390914309ae5
+
+	measure 'Sales per Buyer' = DIVIDE([Identified Sales],[Buyers])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Customers
+		lineageTag: ff77cce2-2bce-46a0-a43a-8fa4367c7383
+
+	measure 'Single Order Buyers' = [Buyers]-[Repeat Buyers]
+		formatString: #,0
+		displayFolder: Customers
+		lineageTag: 413b78fc-84cf-46b9-bea8-e0ea838a4732
+
+	measure 'Net Units' = [Units Sold]-[Units Cancelled]
+		formatString: #,0
+		displayFolder: Commercial
+		lineageTag: 9006c6ba-53b9-4b6a-9313-335c41a41fa3
+
+	measure 'Credit per Invoice' = DIVIDE([Cancellation Value],[Credit Invoices])
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		displayFolder: Credits
+		lineageTag: 155f1367-1adb-43cf-96fe-fbe4e93521e5
+
+	measure 'Top 10 SKU Share' = VAR pool = ALLSELECTED(DimProduct) VAR leaders = TOPN(10,pool,[Net Sales],DESC,DimProduct[SKU],ASC) RETURN DIVIDE(CALCULATE([Net Sales],leaders),CALCULATE([Net Sales],pool))
+		formatString: 0.00%
+		displayFolder: Commercial
+		lineageTag: 4c8a1d20-a159-4604-955c-dcbb41089f58
+
+	measure 'Duplicate IDs' = IF([Line Count]>0,[Line Count]-DISTINCTCOUNT(Fact[ID]))
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: b1c6b012-5f14-472f-9862-fa418f88137c
+
+	measure 'Missing Products' = IF([Line Count]>0,COALESCE(COUNTROWS(FILTER(Fact,ISBLANK(RELATED(DimProduct[SKU])))),0))
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: cf7304b4-1be5-4003-8074-0beaae6bfbd5
+
+	measure 'Unbalanced Lines' = IF([Line Count]>0,COALESCE(COUNTROWS(FILTER(Fact,ROUND(Fact[gross]-Fact[cancelled]-Fact[net],2)<>0)),0))
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: 15bb6409-5184-40f4-82b7-13c478cb4985
+
+	measure 'Unknown Buyer Lines' = IF([Line Count]>0,COALESCE(CALCULATE([Line Count],KEEPFILTERS(Fact[customer_id]="Unknown")),0))
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: 81a119db-c0d6-48dd-8de9-2206af8af4a5
+
+	measure 'Unknown Buyer Share' = DIVIDE([Unknown Buyer Lines],[Line Count])
+		formatString: 0.00%
+		displayFolder: Quality
+		lineageTag: 05da7115-540b-4a48-ab0d-22e6913e19ec
+
+	measure 'Baseline Exceptions' = VAR failures = CALCULATE(INT([Line Count]<>1038817)+INT([Gross Sales]<>2052267984.00)+INT([Cancellation Value]<>146567723.00)+INT([Net Sales]<>1905700261.00)+INT([Orders]<>40076)+INT([Credit Invoices]<>8291),REMOVEFILTERS()) RETURN failures
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: 56e1417a-4a32-43b4-807f-fdb68889b38a
+
+	measure 'Gross Sales Cr' = DIVIDE([Gross Sales],10000000)
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: f899964d-99e6-4709-ad7a-79d1c48a1c8e
+
+	measure 'Net Sales Cr' = DIVIDE([Net Sales],10000000)
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: d2e8ec20-ce36-490c-b217-bebe0ec1aadc
+
+	measure 'Cancellation Value Cr' = DIVIDE([Cancellation Value],10000000)
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 09d8cadc-14d1-4c9a-ace2-fdef44e7abce
+
+	measure 'Previous Month Cr' = DIVIDE([Previous Month],10000000)
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 39838cb1-deff-4eab-bfbc-29548a8c5b0d
+
+	measure 'Adjustment Credits Cr' = DIVIDE([Adjustment Credits],10000000)
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 08cb55d2-e11f-4994-b60a-8d07be8e2282
+
+	measure 'Other Credits Cr' = DIVIDE([Other Credits],10000000)
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 47978b4c-bad4-4390-a457-721551f48a36
+
+	measure 'International Net Sales Cr' = CALCULATE([Net Sales Cr],KEEPFILTERS(Fact[market]<>"United Kingdom"))
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 4a435e43-3103-419e-98f4-19f8c8dc7047
+
+	measure 'Product Contribution %' = DIVIDE([Net Sales],CALCULATE([Net Sales],ALLSELECTED(DimProduct)))
+		formatString: 0.00%
+		displayFolder: Analysis
+		lineageTag: 11401919-015b-4b37-ba52-320da2d6cf16
+
+	measure 'Orders per Buyer' = DIVIDE(CALCULATE([Orders],KEEPFILTERS(Fact[customer_id]<>"Unknown")),[Buyers])
+		formatString: 0.00
+		displayFolder: Analysis
+		lineageTag: 84546da5-5ed0-4fdc-a32c-5c7edce178b0
+
+	measure 'UK Revenue Share' = DIVIDE(CALCULATE([Net Sales],REMOVEFILTERS(Fact[market]),Fact[market]="United Kingdom"),CALCULATE([Net Sales],REMOVEFILTERS(Fact[market])))
+		formatString: 0.00%
+		displayFolder: Analysis
+		lineageTag: b5d0ddc4-79fc-4ea9-b0c1-31d7302d6b2e
+
+	measure 'International Revenue Share' = IF(NOT ISBLANK([UK Revenue Share]),1-[UK Revenue Share])
+		formatString: 0.00%
+		displayFolder: Analysis
+		lineageTag: 5c64a8a4-9007-4edf-a42e-e5ad4f5d6f97
+
+	measure 'Identified Line Share' = DIVIDE([Line Count]-[Unknown Buyer Lines],[Line Count])
+		formatString: 0.00%
+		displayFolder: Quality
+		lineageTag: 0be54b0e-0c95-44c3-901a-f926716cb8b5
+
+	measure 'Quality Status' = SWITCH(TRUE(),ISBLANK([Line Count]),"NO DATA",[Duplicate IDs]+[Missing Products]+[Unbalanced Lines]+[Baseline Exceptions]>0,"CHECK","PASS")
+		displayFolder: Report labels
+		lineageTag: ff06bdbc-492c-4325-aa92-1c013f17352b
+
+	measure 'Quality Status Colour' = SWITCH([Quality Status],"PASS","#15803D","CHECK","#C2413B","#64748B")
+		displayFolder: Report labels
+		lineageTag: 4c4e037f-b204-464c-b5c1-43c5ac648f13
+
+	measure 'Credit Review Status' = IF(ISINSCOPE(DimProduct[SKU]) && [Cancellation Value]>0,SWITCH(TRUE(),[Gross Sales]=0,"Credit only",[Credit Value Ratio]>=0.2,"High",[Credit Value Ratio]>=0.1,"Moderate","Low"))
+		displayFolder: Report labels
+		lineageTag: ac81e97e-2e3c-49d8-9312-52ba7981affe
+
+	measure 'MoM Colour' = SWITCH(TRUE(),[MoM Growth]>0,"#15803D",[MoM Growth]<0,"#C2413B","#64748B")
+		displayFolder: Report labels
+		lineageTag: 599ec679-3236-4b99-9043-fdad4c3ed478
+
+	measure 'YoY Colour' = SWITCH(TRUE(),[YoY Growth]>0,"#15803D",[YoY Growth]<0,"#C2413B","#64748B")
+		displayFolder: Report labels
+		lineageTag: bd913002-8103-4191-869b-a51e649c7654
+
+	measure 'Gap Colour' = SWITCH(TRUE(),[Credit Gap pp]>0,"#C2413B",[Credit Gap pp]<0,"#15803D","#64748B")
+		displayFolder: Report labels
+		lineageTag: b660b058-98a5-441a-a34d-e3539a4d4d50
+
+	measure 'Review Colour' = SWITCH([Credit Review Status],"High","#C2413B","Credit only","#C2413B","Moderate","#A75406","Low","#15803D","#64748B")
+		displayFolder: Report labels
+		lineageTag: 4d175eb4-92f4-4962-b93a-461685fbe8fb
+
+	measure 'Leading SKUs' = VAR pool = FILTER(ALLSELECTED(DimProduct[SKU]),NOT ISBLANK([Net Sales Cr])) VAR leaders = TOPN(10,pool,[Net Sales Cr],DESC,DimProduct[SKU],ASC) RETURN IF(CONTAINS(leaders,DimProduct[SKU],SELECTEDVALUE(DimProduct[SKU])),[Net Sales Cr])
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: e07cdd69-a3c5-4629-a67e-4dc4344120c9
+
+	measure 'International Leaders' = VAR pool = FILTER(ALLSELECTED(Fact[market]),NOT ISBLANK([International Net Sales Cr])) VAR leaders = TOPN(10,pool,[International Net Sales Cr],DESC,Fact[market],ASC) RETURN IF(CONTAINS(leaders,Fact[market],SELECTEDVALUE(Fact[market])),[International Net Sales Cr])
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 496da3a5-4a6d-4238-997e-d0901f90573d
+
+	measure 'Credit Leaders' = VAR pool = FILTER(ALLSELECTED(Fact[market]),NOT ISBLANK([Cancellation Value Cr])) VAR leaders = TOPN(10,pool,[Cancellation Value Cr],DESC,Fact[market],ASC) RETURN IF(CONTAINS(leaders,Fact[market],SELECTEDVALUE(Fact[market])),[Cancellation Value Cr])
+		formatString: """₹""#,0.00"" Cr"";(""₹""#,0.00"" Cr"");""₹0.00 Cr"""
+		displayFolder: INR in crores
+		lineageTag: 6b1b5ba8-2e88-4206-881a-4dc34560f542
+
+	measure 'Major Market Repeat Share' = VAR pool = FILTER(ALLSELECTED(Fact[market]),[Buyers]>0) VAR leaders = TOPN(10,pool,[Buyers],DESC,Fact[market],ASC) RETURN IF(CONTAINS(leaders,Fact[market],SELECTEDVALUE(Fact[market])),[Repeat Share])
+		formatString: 0.00%
+		displayFolder: Customers
+		lineageTag: 89d040a1-1dd9-4ac8-b3e0-e962ad3b7d7c
+
+	column sold_on
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 5ab82d41-2d07-4c20-a122-b8633aa47e4a
+		summarizeBy: none
+		sourceColumn: sold_on
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column customer_id
+		dataType: string
+		lineageTag: e6446a1c-61ed-4280-9dbc-ac70cbd2c415
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column market
+		dataType: string
+		lineageTag: a4f256cb-1e3c-4a3c-8ee8-f1c7194b02f1
+		summarizeBy: none
+		sourceColumn: market
+
+	column kind
+		dataType: string
+		lineageTag: 13cb094b-9f34-4b18-a6df-544ded5bf145
+		summarizeBy: none
+		sourceColumn: kind
+
+	column gross
+		dataType: decimal
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		lineageTag: 32a2661d-9ef9-4149-8245-36dd058485dd
+		summarizeBy: sum
+		sourceColumn: gross
+
+		annotation SummarizationSetBy = Automatic
+
+	column cancelled
+		dataType: decimal
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		lineageTag: fc7f9de9-5326-4db6-9bf4-7af5217005f9
+		summarizeBy: sum
+		sourceColumn: cancelled
+
+		annotation SummarizationSetBy = Automatic
+
+	column net
+		dataType: decimal
+		formatString: ₹#,0.00;(₹#,0.00);₹0.00
+		lineageTag: 30333abf-9c9a-4394-bf1e-47cbef35c488
+		summarizeBy: sum
+		sourceColumn: net
+
+		annotation SummarizationSetBy = Automatic
+
+	column ID
+		dataType: int64
+		formatString: 0
+		lineageTag: c7c0f43b-2105-49b0-baf7-f7f715524602
+		summarizeBy: count
+		sourceColumn: ID
+
+		annotation SummarizationSetBy = Automatic
+
+	column INV
+		dataType: string
+		lineageTag: bebed29b-c1d1-4fc3-b845-c1a65225e4f7
+		summarizeBy: none
+		sourceColumn: INV
+
+		annotation SummarizationSetBy = Automatic
+
+	column SKU
+		dataType: string
+		lineageTag: 6b3f62c1-4753-42c8-8f92-6d2721730f8c
+		summarizeBy: none
+		sourceColumn: SKU
+
+		annotation SummarizationSetBy = Automatic
+
+	column QTY
+		dataType: int64
+		formatString: 0
+		lineageTag: b4f4802f-3ed9-42c6-bcaf-592428706650
+		summarizeBy: sum
+		sourceColumn: QTY
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Fact = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(
+				        "localhost:5432",
+				        "retail_analytics",
+				        [Query = "SELECT * FROM retail_inr.fact"]
+				    ),
+				
+				    Lowercase = Table.TransformColumnNames(
+				        Source, Text.Lower
+				    ),
+				
+				    Renamed = Table.RenameColumns(
+				        Lowercase,
+				        {
+				            {"id", "ID"},
+				            {"inv", "INV"},
+				            {"sku", "SKU"},
+				            {"qty", "QTY"}
+				        }
+				    ),
+				
+				    Typed = Table.TransformColumnTypes(
+				        Renamed,
+				        {
+				            {"ID", Int64.Type},
+				            {"INV", type text},
+				            {"SKU", type text},
+				            {"sold_on", type date},
+				            {"customer_id", type text},
+				            {"market", type text},
+				            {"kind", type text},
+				            {"QTY", Int64.Type},
+				            {"gross", Currency.Type},
+				            {"cancelled", Currency.Type},
+				            {"net", Currency.Type}
+				        }
+				    ),
+				
+				    Keyed = Table.TransformColumns(
+				        Typed,
+				        {
+				            {
+				                "SKU",
+				                each if _ = Text.Upper(_, "en-US")
+				                    and _ = Text.Trim(_)
+				                then _
+				                else _ & " | " &
+				                    Binary.ToText(
+				                        Text.ToBinary(_),
+				                        BinaryEncoding.Hex
+				                    ),
+				                type text
+				            }
+				        }
+				    )
+				in
+				    Keyed
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Exception
+

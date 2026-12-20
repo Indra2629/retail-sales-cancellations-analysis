@@ -1,0 +1,28 @@
+# Power BI local cache and user settings
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+**/.pbi/unappliedChanges.json
+*.abf
+*.pbix
+*.pbit
+
+# Private transaction exports and archives
+[Rr]aw.csv
+[Ff]act.csv
+*.gz
+*.zip
+*.xlsx
+*.xls
+
+# Local settings and saved webpages
+.env
+.env.*
+*.pem
+*.key
+*.html
+*.htm
+*_files/
+.vscode/
+~$*
+.DS_Store
+Thumbs.db

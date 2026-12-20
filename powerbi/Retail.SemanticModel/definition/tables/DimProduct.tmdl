@@ -1,0 +1,89 @@
+table DimProduct
+	lineageTag: 84b1a8cb-9cbb-40a5-a4af-124c06680e21
+
+	column product
+		dataType: string
+		lineageTag: 20a13487-c5c1-4282-a086-480d0a9827ef
+		summarizeBy: none
+		sourceColumn: product
+
+	column 'Product Type'
+		dataType: string
+		lineageTag: e6cf1bc0-5b78-41ec-895a-3cab402417fe
+		summarizeBy: none
+		sourceColumn: Product Type
+
+		annotation SummarizationSetBy = Automatic
+
+	column SKU
+		dataType: string
+		lineageTag: a18780f4-47d8-4f60-9167-e8a550316a5b
+		summarizeBy: none
+		sourceColumn: SKU
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimProduct = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(
+				        "localhost:5432",
+				        "retail_analytics",
+				        [Query = "SELECT sku, product FROM retail_inr.dim_product"]
+				    ),
+				
+				    Lowercase = Table.TransformColumnNames(
+				        Source, Text.Lower
+				    ),
+				
+				    Renamed = Table.RenameColumns(
+				        Lowercase,
+				        {{"sku", "SKU"}}
+				    ),
+				
+				    Typed = Table.TransformColumnTypes(
+				        Renamed,
+				        {
+				            {"SKU", type text},
+				            {"product", type text}
+				        },
+				        "en-US"
+				    ),
+				
+				    Keyed = Table.TransformColumns(
+				        Typed,
+				        {
+				            {"SKU", each
+				                if _ = Text.Upper(_, "en-US")
+				                and _ = Text.Trim(_)
+				                then _
+				                else _ & " | " &
+				                Binary.ToText(
+				                    Text.ToBinary(_),
+				                    BinaryEncoding.Hex
+				                ),
+				                type text
+				            }
+				        }
+				    ),
+				
+				    Classified = Table.AddColumn(
+				        Keyed,
+				        "Product Type",
+				        each
+				            if List.Contains(
+				                {"DOT","POST","M","AMAZONFEE","BANK CHARGES"},
+				                [SKU]
+				            )
+				            then "Known service / adjustment"
+				            else "Other codes",
+				        type text
+				    )
+				in
+				    Classified
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

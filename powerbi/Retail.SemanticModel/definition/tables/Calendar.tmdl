@@ -1,0 +1,57 @@
+table Calendar
+	lineageTag: fe7b0955-a8da-4983-85ce-da433174e57b
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 8f663fe5-43e5-41a5-a969-a9a6d1479517
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column YearMonth
+		dataType: string
+		lineageTag: c1f21f24-a586-4fdc-ba35-940ff18082ad
+		summarizeBy: none
+		sourceColumn: YearMonth
+
+	column Year
+		dataType: int64
+		lineageTag: c1ac9c14-3b9c-4992-9b52-93924d51713b
+		summarizeBy: none
+		sourceColumn: Year
+
+	column 'Month Label'
+		dataType: string
+		lineageTag: 807d98fb-abe8-45da-a4b8-79721230425f
+		sourceColumn: Month Label
+		sortByColumn: 'Month Sort'
+
+	column 'Month Sort'
+		dataType: int64
+		isHidden
+		lineageTag: 38cb50d3-ecdd-4f5f-889c-fba3e662701f
+		summarizeBy: none
+		sourceColumn: Month Sort
+
+	column 'Month Status'
+		dataType: string
+		lineageTag: 2c4afd19-72a5-4ef5-a711-0d278055363b
+		sourceColumn: Month Status
+
+	partition Calendar = m
+		mode: import
+		source =
+				let
+				 Days = Table.FromColumns({List.Dates(#date(2009,1,1),1095,#duration(1,0,0,0))},{"Date"}),
+				 Months = Table.AddColumn(Days,"YearMonth",each Date.ToText([Date],"yyyy-MM","en-IN")),
+				 Data = Table.AddColumn(Months,"Year",each Date.Year([Date]))
+				, Typed = Table.TransformColumnTypes(Data,{{"Date", type date},{"YearMonth", type text},{"Year", Int64.Type}},"en-US")
+				 , Labelled = Table.AddColumn(Typed,"Month Label",each Date.ToText([Date],"MMM yy","en-US"),type text),
+				 Sorted = Table.AddColumn(Labelled,"Month Sort",each Date.Year([Date])*100+Date.Month([Date]),Int64.Type),
+				 Status = Table.AddColumn(Sorted,"Month Status",each if [Date]<#date(2009,12,1) then "Outside" else if [Date]>=#date(2011,12,1) then "Partial" else "Complete",type text)
+				in Status
+

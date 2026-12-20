@@ -1,0 +1,8 @@
+relationship Fact_Calendar
+	fromColumn: Fact.sold_on
+	toColumn: Calendar.Date
+
+relationship AutoDetected_a8e6f71c-bf13-4e58-a939-9d2c5140d687
+	fromColumn: Fact.SKU
+	toColumn: DimProduct.SKU
+
